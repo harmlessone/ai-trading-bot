@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest -q --cov=trading_bot --cov-report=term-missing --cov-fail-under=85
+      - run: python -m compileall -q trading_bot main.py tests
+      - run: pip-audit -r requirements.txt -s osv
+      - run: python -m trading_bot sample_data/synthetic_prices.csv --fast-window 2 --slow-window 3
+      - run: docker build -t ai-trading-bot:ci .
